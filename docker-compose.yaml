@@ -40,7 +40,7 @@ services:
   # ISS Producer Service
   iss-producer:
     build:
-      context: ./services/iss-producer
+      context: ./services/iss-producer-java
       dockerfile: Dockerfile
     depends_on:
       - kafka
@@ -57,7 +57,7 @@ services:
   # ISS Consumer/API Service
   iss-consumer-api:
     build:
-      context: ./services/iss-consumer-api
+      context: ./services/iss-consumer-api-java
       dockerfile: Dockerfile
     depends_on:
       - kafka
