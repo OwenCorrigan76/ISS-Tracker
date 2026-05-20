@@ -1,37 +1,39 @@
 version: '3.8'
 
 services:
-  # Zookeeper - required for Kafka
-  zookeeper:
-    image: quay.io/strimzi/kafka:0.38.0-kafka-3.5.1
-    command: [
-      "sh", "-c",
-      "bin/zookeeper-server-start.sh config/zookeeper.properties"
-    ]
-    ports:
-      - "2181:2181"
-    environment:
-      LOG_DIR: /tmp/logs
-    networks:
-      - iss-tracker-network
-
-  # Kafka broker
+  # Kafka broker with KRaft (no Zookeeper)
   kafka:
-    image: quay.io/strimzi/kafka:0.38.0-kafka-3.5.1
-    command: [
-      "sh", "-c",
-      "bin/kafka-server-start.sh config/server.properties \
-      --override listeners=PLAINTEXT://0.0.0.0:9092 \
-      --override advertised.listeners=PLAINTEXT://kafka:9092 \
-      --override zookeeper.connect=zookeeper:2181"
-    ]
-    depends_on:
-      - zookeeper
-    ports:
-      - "9092:9092"
+    image: quay.io/strimzi/kafka:latest-kafka-4.1.1
     environment:
       LOG_DIR: /tmp/logs
       KAFKA_HEAP_OPTS: "-Xmx512m -Xms512m"
+      KAFKA_CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+    command:
+      - /bin/bash
+      - -c
+      - |
+        echo 'process.roles=broker,controller' > /tmp/kraft.properties
+        echo 'node.id=1' >> /tmp/kraft.properties
+        echo 'controller.quorum.voters=1@kafka:9093' >> /tmp/kraft.properties
+        echo 'listeners=PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093' >> /tmp/kraft.properties
+        echo 'advertised.listeners=PLAINTEXT://kafka:9092' >> /tmp/kraft.properties
+        echo 'controller.listener.names=CONTROLLER' >> /tmp/kraft.properties
+        echo 'listener.security.protocol.map=PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT' >> /tmp/kraft.properties
+        echo 'inter.broker.listener.name=PLAINTEXT' >> /tmp/kraft.properties
+        echo 'log.dirs=/tmp/kraft-combined-logs' >> /tmp/kraft.properties
+        echo 'num.network.threads=3' >> /tmp/kraft.properties
+        echo 'num.io.threads=8' >> /tmp/kraft.properties
+        echo 'socket.send.buffer.bytes=102400' >> /tmp/kraft.properties
+        echo 'socket.receive.buffer.bytes=102400' >> /tmp/kraft.properties
+        echo 'socket.request.max.bytes=104857600' >> /tmp/kraft.properties
+        echo 'log.retention.hours=168' >> /tmp/kraft.properties
+        echo 'log.segment.bytes=1073741824' >> /tmp/kraft.properties
+        echo 'log.retention.check.interval.ms=300000' >> /tmp/kraft.properties
+        mkdir -p /tmp/kraft-combined-logs
+        bin/kafka-storage.sh format -t $$KAFKA_CLUSTER_ID -c /tmp/kraft.properties --ignore-formatted
+        exec bin/kafka-server-start.sh /tmp/kraft.properties
+    ports:
+      - "9092:9092"
     networks:
       - iss-tracker-network
 

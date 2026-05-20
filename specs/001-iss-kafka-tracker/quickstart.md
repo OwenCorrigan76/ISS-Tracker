@@ -58,7 +58,7 @@ docker-compose up -d --build
 ```
 
 **What This Does**:
-- Starts Zookeeper and Kafka broker
+- Starts Kafka broker in KRaft mode (no Zookeeper - using Strimzi 0.50.0)
 - Starts ISS Producer service (polls API every 10 seconds)
 - Starts ISS Consumer/API service (WebSocket server)
 - Starts Frontend service (React app on Nginx)
@@ -83,7 +83,6 @@ docker-compose ps
 
 # Expected output:
 # NAME                STATUS              PORTS
-# zookeeper           Up                  2181/tcp
 # kafka               Up                  9092/tcp
 # iss-producer        Up                  
 # iss-consumer-api    Up                  8000/tcp

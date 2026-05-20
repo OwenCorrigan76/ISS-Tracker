@@ -14,8 +14,8 @@ The ISS Tracker uses an event-driven microservices architecture with Kafka as th
 
 ```
 ┌─────────────────┐         ┌─────────────────┐         ┌─────────────────┐
-│   ISS API       │         │     Kafka       │         │   Web Browser   │
-│ (wheretheiss.at)│         │   (Strimzi)     │         │   (Frontend)    │
+│   ISS API       │         │  Kafka 4.1.1    │         │   Web Browser   │
+│ (wheretheiss.at)│         │ (KRaft mode)    │         │   (Frontend)    │
 └────────┬────────┘         └────────┬────────┘         └────────┬────────┘
          │                           │                           │
          │ HTTP GET                  │                           │ WebSocket
@@ -46,7 +46,7 @@ The ISS Tracker uses an event-driven microservices architecture with Kafka as th
 2. **Message Broker**:
    - Kafka stores messages in `iss-positions` topic
    - 3 partitions for parallelism
-   - 1-hour retention with Snappy compression
+   - 1-hour retention with gzip compression
    - Replication factor 3 (in production)
 
 3. **Consumer Broadcasting**:
@@ -390,11 +390,10 @@ kubectl apply -f infrastructure/kubernetes/ingress.yaml
 # Check all pods are running
 kubectl get pods
 
-# Expected output:
+# Expected output (KRaft mode - no Zookeeper):
 # iss-tracker-cluster-kafka-0           1/1     Running
 # iss-tracker-cluster-kafka-1           1/1     Running
 # iss-tracker-cluster-kafka-2           1/1     Running
-# iss-tracker-cluster-zookeeper-0       1/1     Running
 # iss-producer-xxxxx                    1/1     Running
 # iss-consumer-api-xxxxx                1/1     Running
 # iss-consumer-api-yyyyy                1/1     Running

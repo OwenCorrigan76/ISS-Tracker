@@ -3,10 +3,14 @@ kind: Kafka
 metadata:
   name: iss-tracker-cluster
   namespace: default
+  annotations:
+    strimzi.io/kraft: enabled
 spec:
   kafka:
-    version: 3.5.1
+    version: 4.1.1
     replicas: 3
+    # KRaft mode - no Zookeeper needed
+    metadataVersion: 4.1-IV1
     listeners:
       - name: plain
         port: 9092
@@ -22,10 +26,9 @@ spec:
       transaction.state.log.min.isr: 2
       default.replication.factor: 3
       min.insync.replicas: 2
-      inter.broker.protocol.version: "3.5"
       log.retention.hours: 1
       log.segment.bytes: 1073741824
-      compression.type: snappy
+      compression.type: gzip
     storage:
       type: ephemeral
     resources:
@@ -35,17 +38,6 @@ spec:
       limits:
         memory: 2Gi
         cpu: 1000m
-  zookeeper:
-    replicas: 3
-    storage:
-      type: ephemeral
-    resources:
-      requests:
-        memory: 1Gi
-        cpu: 250m
-      limits:
-        memory: 1Gi
-        cpu: 500m
   entityOperator:
     topicOperator:
       resources:
