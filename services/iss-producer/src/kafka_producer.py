@@ -69,8 +69,7 @@ class ISSKafkaProducer:
             'acks': acks,
             'retries': retries,
             'max_in_flight_requests_per_connection': max_in_flight,
-            'enable_idempotence': True,
-            'compression_type': 'snappy',
+            'compression_type': 'gzip',
         }
 
     def connect(self, max_retries: int = 5) -> bool:
