@@ -1,0 +1,57 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: iss-tracker-ingress
+  namespace: default
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/websocket-services: "iss-consumer-api"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"  # Optional: for TLS
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: iss-tracker.example.com  # Replace with your domain
+    http:
+      paths:
+      # Frontend (main application)
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: iss-frontend
+            port:
+              number: 80
+
+      # WebSocket API
+      - path: /ws
+        pathType: Prefix
+        backend:
+          service:
+            name: iss-consumer-api
+            port:
+              number: 8000
+
+      # Health/metrics endpoints
+      - path: /api/health
+        pathType: Prefix
+        backend:
+          service:
+            name: iss-consumer-api
+            port:
+              number: 8000
+
+      - path: /api/metrics
+        pathType: Prefix
+        backend:
+          service:
+            name: iss-consumer-api
+            port:
+              number: 8000
+
+  # Optional: TLS configuration
+  # tls:
+  # - hosts:
+  #   - iss-tracker.example.com
+  #   secretName: iss-tracker-tls

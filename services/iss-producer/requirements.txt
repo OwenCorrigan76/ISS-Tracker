@@ -1,0 +1,11 @@
+# Kafka client
+kafka-python==2.0.2
+
+# HTTP client for ISS API
+requests==2.31.0
+
+# Data validation
+pydantic==2.5.0
+
+# Environment configuration
+python-dotenv==1.0.0

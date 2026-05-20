@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: iss-consumer-api
+  namespace: default
+  labels:
+    app: iss-consumer-api
+    component: consumer-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: iss-consumer-api
+  template:
+    metadata:
+      labels:
+        app: iss-consumer-api
+        component: consumer-api
+    spec:
+      containers:
+      - name: iss-consumer-api
+        image: iss-consumer-api:latest
+        imagePullPolicy: IfNotPresent
+        envFrom:
+        - configMapRef:
+            name: iss-tracker-config
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "200m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8000
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 2
+        ports:
+        - name: http
+          containerPort: 8000
+          protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: iss-consumer-api
+  namespace: default
+  labels:
+    app: iss-consumer-api
+spec:
+  type: ClusterIP
+  ports:
+  - name: http
+    port: 8000
+    targetPort: 8000
+    protocol: TCP
+  selector:
+    app: iss-consumer-api

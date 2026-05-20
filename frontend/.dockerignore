@@ -1,0 +1,34 @@
+# Git
+.git/
+.gitignore
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Build artifacts (keep only final build/)
+src/
+public/
+tests/
+
+# Documentation
+README.md
+*.md
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Environment
+.env
+.env.*
+
+# Logs
+*.log
+
+# Development config (keep only for build)
+vite.config.js
+.eslintrc.cjs

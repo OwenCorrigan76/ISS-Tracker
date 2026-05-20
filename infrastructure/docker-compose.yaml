@@ -1,0 +1,41 @@
+# Kafka-only docker-compose for infrastructure testing
+# Use the root docker-compose.yaml for full application stack
+
+version: '3.8'
+
+services:
+  zookeeper:
+    image: quay.io/strimzi/kafka:0.38.0-kafka-3.5.1
+    command: [
+      "sh", "-c",
+      "bin/zookeeper-server-start.sh config/zookeeper.properties"
+    ]
+    ports:
+      - "2181:2181"
+    environment:
+      LOG_DIR: /tmp/logs
+    networks:
+      - kafka-test
+
+  kafka:
+    image: quay.io/strimzi/kafka:0.38.0-kafka-3.5.1
+    command: [
+      "sh", "-c",
+      "bin/kafka-server-start.sh config/server.properties \
+      --override listeners=PLAINTEXT://0.0.0.0:9092 \
+      --override advertised.listeners=PLAINTEXT://kafka:9092 \
+      --override zookeeper.connect=zookeeper:2181"
+    ]
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      LOG_DIR: /tmp/logs
+      KAFKA_HEAP_OPTS: "-Xmx512m -Xms512m"
+    networks:
+      - kafka-test
+
+networks:
+  kafka-test:
+    driver: bridge

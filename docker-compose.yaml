@@ -1,0 +1,91 @@
+version: '3.8'
+
+services:
+  # Zookeeper - required for Kafka
+  zookeeper:
+    image: quay.io/strimzi/kafka:0.38.0-kafka-3.5.1
+    command: [
+      "sh", "-c",
+      "bin/zookeeper-server-start.sh config/zookeeper.properties"
+    ]
+    ports:
+      - "2181:2181"
+    environment:
+      LOG_DIR: /tmp/logs
+    networks:
+      - iss-tracker-network
+
+  # Kafka broker
+  kafka:
+    image: quay.io/strimzi/kafka:0.38.0-kafka-3.5.1
+    command: [
+      "sh", "-c",
+      "bin/kafka-server-start.sh config/server.properties \
+      --override listeners=PLAINTEXT://0.0.0.0:9092 \
+      --override advertised.listeners=PLAINTEXT://kafka:9092 \
+      --override zookeeper.connect=zookeeper:2181"
+    ]
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      LOG_DIR: /tmp/logs
+      KAFKA_HEAP_OPTS: "-Xmx512m -Xms512m"
+    networks:
+      - iss-tracker-network
+
+  # ISS Producer Service
+  iss-producer:
+    build:
+      context: ./services/iss-producer
+      dockerfile: Dockerfile
+    depends_on:
+      - kafka
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC: iss-positions
+      ISS_API_URL: https://api.wheretheiss.at/v1/satellites/25544
+      POLL_INTERVAL_SECONDS: 10
+      LOG_LEVEL: INFO
+    networks:
+      - iss-tracker-network
+    restart: unless-stopped
+
+  # ISS Consumer/API Service
+  iss-consumer-api:
+    build:
+      context: ./services/iss-consumer-api
+      dockerfile: Dockerfile
+    depends_on:
+      - kafka
+    ports:
+      - "8000:8000"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC: iss-positions
+      KAFKA_GROUP_ID: iss-consumer-group
+      WEBSOCKET_PORT: 8000
+      LOG_LEVEL: INFO
+    networks:
+      - iss-tracker-network
+    restart: unless-stopped
+
+  # Frontend Application
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    depends_on:
+      - iss-consumer-api
+    ports:
+      - "3000:80"
+    environment:
+      VITE_WS_URL: ws://localhost:8000/ws/iss
+    networks:
+      - iss-tracker-network
+    restart: unless-stopped
+
+networks:
+  iss-tracker-network:
+    driver: bridge
