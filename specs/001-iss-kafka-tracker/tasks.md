@@ -7,6 +7,26 @@
 
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
 
+---
+
+## ⚠️ Architecture Change: Python → Java Migration
+
+**Date**: 2026-05-20  
+**Reason**: The kafka-python library does not support Kafka 4.1.1 KRaft consumer groups.
+
+**Migration Summary**:
+- Original Python services implemented at `services/iss-producer/` and `services/iss-consumer-api/`
+- New Java services implemented at `services/iss-producer-java/` and `services/iss-consumer-api-java/`
+- Using Apache Kafka clients 4.1.1 (official Java library with full KRaft support)
+- Python services remain in repository but are not used in docker-compose.yaml
+- All task completion statuses below refer to the original Python implementation
+
+**Current Stack**:
+- Backend: Java 17 with Maven builds
+- Kafka Client: kafka-clients 4.1.1 (Apache)
+- WebSocket: Jetty 11.0.18
+- Frontend: React + Vite (unchanged)
+
 ## Format: `[ID] [P?] [Story] Description`
 
 - **[P]**: Can run in parallel (different files, no dependencies)
@@ -16,8 +36,10 @@
 ## Path Conventions
 
 This project uses microservices architecture:
-- **Producer service**: `services/iss-producer/`
-- **Consumer/API service**: `services/iss-consumer-api/`
+- **Producer service (Python - legacy)**: `services/iss-producer/`
+- **Producer service (Java - active)**: `services/iss-producer-java/`
+- **Consumer/API service (Python - legacy)**: `services/iss-consumer-api/`
+- **Consumer/API service (Java - active)**: `services/iss-consumer-api-java/`
 - **Frontend**: `frontend/`
 - **Infrastructure**: `infrastructure/`
 
@@ -328,4 +350,5 @@ With multiple developers:
 - User Stories 1 & 2 combined because they're inseparable (can't view current location without updates)
 - Tests are minimal (only critical contract tests) since TDD was not requested in specification
 - Docker Compose for local development, Kubernetes for production deployment
-- All services use Alpine Linux base images for minimal container size
+- ~~All services use Alpine Linux base images for minimal container size~~ (Updated: Java services use Eclipse Temurin base images)
+- **Architecture updated 2026-05-20**: Services migrated from Python to Java for Kafka 4.1.1 KRaft compatibility
