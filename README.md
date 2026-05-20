@@ -6,6 +6,8 @@ A real-time web application that tracks the International Space Station's positi
 
 This application fetches ISS position data from the [Where The ISS At API](https://wheretheiss.at/w/developer), distributes updates through Kafka messaging, and displays them on a browser-based dashboard with WebSocket real-time updates.
 
+> **Note**: The backend services were migrated from Python to Java on 2026-05-20 to support Kafka 4.1.1 in KRaft mode. The kafka-python library does not support KRaft consumer groups, so we switched to the official Apache Kafka Java clients.
+
 ## Architecture
 
 ### System Overview
@@ -24,8 +26,8 @@ The ISS Tracker uses an event-driven microservices architecture with Kafka as th
          v                           │                           v
 ┌─────────────────┐         ┌────────▼────────┐         ┌─────────────────┐
 │  ISS Producer   │────────>│ iss-positions   │<────────│  ISS Consumer   │
-│   (Python)      │ Publish │     Topic       │ Consume │      API        │
-│                 │         │  (3 partitions) │         │   (Python)      │
+│    (Java)       │ Publish │     Topic       │ Consume │      API        │
+│                 │         │  (3 partitions) │         │    (Java)       │
 └─────────────────┘         └─────────────────┘         └─────────────────┘
          │                                                       │
          │                                                       │
@@ -117,10 +119,10 @@ The ISS Tracker uses an event-driven microservices architecture with Kafka as th
 
 ### Tech Stack
 
-- **Backend**: Python 3.11+, FastAPI, kafka-python 2.0.2, Pydantic 2.5+
+- **Backend**: Java 17, Maven 3.9+, Apache Kafka clients 4.1.1, Jetty 11.0.18
 - **Frontend**: React 18+, Vite 5+, WebSocket API
-- **Message Broker**: Apache Kafka 3.6+ (via Strimzi operator for Kubernetes)
-- **Containerization**: Docker 24.0+, Alpine Linux base images
+- **Message Broker**: Apache Kafka 4.1.1 in KRaft mode (via Strimzi 0.50.0)
+- **Containerization**: Docker 24.0+, Eclipse Temurin base images
 - **Orchestration**: Kubernetes 1.28+, Horizontal Pod Autoscaler
 - **Monitoring**: Prometheus metrics, structured logging
 
@@ -225,21 +227,17 @@ iss-kafka-tracker/
 #### Producer Service
 
 ```bash
-cd services/iss-producer
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-python src/producer.py
+cd services/iss-producer-java
+mvn clean package
+java -jar target/iss-producer-1.0.0.jar
 ```
 
 #### Consumer/API Service
 
 ```bash
-cd services/iss-consumer-api
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-python src/consumer.py
+cd services/iss-consumer-api-java
+mvn clean package
+java -jar target/iss-consumer-api-1.0.0.jar
 ```
 
 #### Frontend
@@ -536,7 +534,7 @@ See `infrastructure/README.md` for comprehensive deployment guide with monitorin
 
 ### Quality & Testing (Phase 5)
 
-- ✅ Comprehensive docstrings (Python) and JSDoc (JavaScript)
+- ✅ Comprehensive Javadoc (Java) and JSDoc (JavaScript)
 - ✅ Unit tests for ISS API client
 - ✅ Contract tests for WebSocket protocol
 - ⏳ Performance testing (<2 second end-to-end latency)
