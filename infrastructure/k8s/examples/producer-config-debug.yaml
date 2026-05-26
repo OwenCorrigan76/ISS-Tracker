@@ -1,0 +1,18 @@
+# Example: Producer ConfigMap with DEBUG logging
+# To use: kubectl apply -f infrastructure/k8s/examples/producer-config-debug.yaml
+#         kubectl rollout restart deployment/iss-producer
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: producer-config
+  namespace: default
+  labels:
+    app.kubernetes.io/name: iss-producer
+    app.kubernetes.io/component: producer
+data:
+  KAFKA_BOOTSTRAP_SERVERS: "iss-kafka-kafka-bootstrap.kafka.svc.cluster.local:9092"
+  KAFKA_TOPIC: "iss-positions"
+  ISS_API_URL: "https://api.wheretheiss.at/v1/satellites/25544"
+  POLL_INTERVAL_SECONDS: "10"
+  LOG_LEVEL: "DEBUG"  # Enhanced logging for troubleshooting

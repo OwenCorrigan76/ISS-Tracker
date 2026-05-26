@@ -24,6 +24,7 @@ import { useState, useEffect } from 'react';
 import { ISSWebSocket } from '../services/websocket';
 import { CoordinateDisplay } from './CoordinateDisplay';
 import { StatusIndicator } from './StatusIndicator';
+import { EarthMap } from './EarthMap';
 
 export function ISSTracker() {
   const [position, setPosition] = useState(null);
@@ -65,17 +66,26 @@ export function ISSTracker() {
 
       <main className="tracker-content">
         <StatusIndicator connected={connected} lastUpdate={lastUpdate} />
-        <CoordinateDisplay position={position} />
 
-        <div className="info-box">
-          <p className="info-text">
-            Position updates automatically every 10 seconds
-          </p>
-          <p className="info-text secondary">
-            Data source: <a href="https://wheretheiss.at" target="_blank" rel="noopener noreferrer">
-              Where The ISS At?
-            </a>
-          </p>
+        <div className="tracker-layout">
+          <div className="map-container">
+            <EarthMap position={position} />
+          </div>
+
+          <div className="data-panel">
+            <CoordinateDisplay position={position} />
+
+            <div className="info-box">
+              <p className="info-text">
+                Position updates automatically every 10 seconds
+              </p>
+              <p className="info-text secondary">
+                Data source: <a href="https://wheretheiss.at" target="_blank" rel="noopener noreferrer">
+                  Where The ISS At?
+                </a>
+              </p>
+            </div>
+          </div>
         </div>
       </main>
     </div>

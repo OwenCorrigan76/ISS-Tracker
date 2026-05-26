@@ -165,6 +165,41 @@ For a complete clean slate (remove volumes):
 docker-compose down -v
 ```
 
+### Run on Kubernetes (Minikube)
+
+For a production-like local development environment with Kubernetes orchestration:
+
+**Prerequisites**:
+- Minikube 1.30+
+- kubectl 1.28+
+- Docker 24.0+
+
+**Quick Start**:
+```bash
+# 1. Start Minikube cluster
+./infrastructure/scripts/minikube-setup.sh
+
+# 2. Install Strimzi Kafka operator
+./infrastructure/scripts/strimzi-install.sh
+
+# 3. Deploy full stack
+./infrastructure/scripts/deploy-all.sh
+
+# 4. Access the application
+minikube service iss-frontend-service
+```
+
+**Why Kubernetes?**
+- Production-like environment locally
+- Declarative infrastructure (GitOps-ready)
+- Better resource management and isolation
+- Practice Kubernetes skills
+- Scales to production without architecture changes
+
+**See**: [Kubernetes Deployment Guide](specs/002-minikube-strimzi-migration/quickstart.md) for complete instructions, troubleshooting, and advanced topics.
+
+**Infrastructure**: See [infrastructure/README.md](infrastructure/README.md) for Kubernetes manifests and scripts.
+
 ## Project Structure
 
 ```

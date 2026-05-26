@@ -5,6 +5,10 @@ FROM node:18-alpine AS builder
 
 WORKDIR /app
 
+# Build argument for WebSocket URL
+ARG VITE_WS_URL=ws://localhost:8000/ws/iss
+ENV VITE_WS_URL=${VITE_WS_URL}
+
 # Copy package files
 COPY package*.json ./
 

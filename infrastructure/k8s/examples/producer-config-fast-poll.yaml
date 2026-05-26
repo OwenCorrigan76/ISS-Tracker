@@ -1,0 +1,18 @@
+# Example: Producer ConfigMap with fast polling (5 seconds)
+# To use: kubectl apply -f infrastructure/k8s/examples/producer-config-fast-poll.yaml
+#         kubectl rollout restart deployment/iss-producer
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: producer-config
+  namespace: default
+  labels:
+    app.kubernetes.io/name: iss-producer
+    app.kubernetes.io/component: producer
+data:
+  KAFKA_BOOTSTRAP_SERVERS: "iss-kafka-kafka-bootstrap.kafka.svc.cluster.local:9092"
+  KAFKA_TOPIC: "iss-positions"
+  ISS_API_URL: "https://api.wheretheiss.at/v1/satellites/25544"
+  POLL_INTERVAL_SECONDS: "5"  # Faster updates (use with caution - may hit API rate limits)
+  LOG_LEVEL: "INFO"

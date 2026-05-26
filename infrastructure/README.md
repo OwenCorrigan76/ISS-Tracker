@@ -1,341 +1,128 @@
-# ISS Tracker - Kubernetes Deployment Guide
+# Infrastructure
 
-This directory contains Kubernetes manifests for deploying the ISS Real-Time Tracker application.
+This directory contains Kubernetes manifests and scripts for deploying the ISS Kafka Tracker to Minikube.
 
-## Prerequisites
+## Directory Structure
 
-- Kubernetes cluster (1.28+)
-- kubectl configured to access your cluster
-- Strimzi Kafka Operator installed
-- Nginx Ingress Controller (for ingress)
-- Optional: cert-manager for TLS certificates
-
-## Architecture
-
-The application consists of:
-
-- **Kafka Cluster**: 3-node Kafka cluster via Strimzi
-- **ISS Producer**: 1 replica (polls ISS API every 10 seconds)
-- **ISS Consumer/API**: 2-5 replicas (HPA enabled, WebSocket server)
-- **Frontend**: 2 replicas (Nginx serving React SPA)
-
-## Deployment Steps
-
-### 1. Install Strimzi Operator
-
-```bash
-# Create namespace for Strimzi
-kubectl create namespace kafka
-
-# Install Strimzi operator
-kubectl create -f 'https://strimzi.io/install/latest?namespace=kafka' -n kafka
-
-# Wait for operator to be ready
-kubectl wait --for=condition=ready pod -l name=strimzi-cluster-operator -n kafka --timeout=300s
+```
+infrastructure/
+├── k8s/                    # Kubernetes manifests
+│   ├── namespace.yaml      # Kafka namespace definition
+│   ├── kafka-cluster.yaml  # Strimzi Kafka CRD
+│   ├── kafka-topic.yaml    # KafkaTopic CRD for iss-positions
+│   ├── *-configmap.yaml    # Service configuration (producer, consumer, frontend)
+│   ├── *-deployment.yaml   # Service deployments
+│   ├── *-service.yaml      # Service networking
+│   └── examples/           # Example configuration overrides
+└── scripts/                # Setup and deployment scripts
+    ├── minikube-setup.sh   # Initialize Minikube cluster
+    ├── strimzi-install.sh  # Install Strimzi operator
+    ├── deploy-all.sh       # Deploy full stack
+    └── cleanup.sh          # Teardown environment
 ```
 
-### 2. Deploy Kafka Cluster
+## Quick Start
+
+See [../specs/002-minikube-strimzi-migration/quickstart.md](../specs/002-minikube-strimzi-migration/quickstart.md) for complete setup instructions.
+
+### TL;DR
 
 ```bash
-# Deploy Kafka cluster and topic
-kubectl apply -f kafka/kafka-cluster.yaml
-kubectl apply -f kafka/kafka-topic.yaml
+# 1. Start Minikube cluster
+./infrastructure/scripts/minikube-setup.sh
 
-# Wait for Kafka to be ready (can take 3-5 minutes)
-kubectl wait kafka/iss-tracker-cluster --for=condition=Ready --timeout=300s -n default
+# 2. Install Strimzi operator
+./infrastructure/scripts/strimzi-install.sh
+
+# 3. Deploy application
+./infrastructure/scripts/deploy-all.sh
+
+# 4. Access frontend
+minikube service iss-frontend-service
 ```
 
-### 3. Build and Push Docker Images
+## Kubernetes Resources
 
-Build all service images:
+### Namespaces
+
+- **kafka**: Kafka cluster and Strimzi operator
+- **default**: Application services (producer, consumer, frontend)
+
+### Kafka Resources (Strimzi CRDs)
+
+- **Kafka cluster**: `iss-kafka` (1 broker, KRaft mode, ephemeral storage)
+- **KafkaTopic**: `iss-positions` (3 partitions, 7-day retention)
+
+### Application Services
+
+- **iss-producer**: Polls ISS API every 10 seconds, publishes to Kafka
+- **iss-consumer-api**: Consumes from Kafka, WebSocket server on port 8000
+- **iss-frontend**: React app served by Nginx, accessible on port 3000
+
+## Configuration Management
+
+Service configuration is externalized via ConfigMaps:
+
+- `producer-config`: Kafka bootstrap servers, topic, API URL, poll interval
+- `consumer-config`: Kafka bootstrap servers, topic, consumer group ID, WebSocket port
+- `frontend-config`: WebSocket URL
+
+To update configuration:
 
 ```bash
-# Navigate to project root
-cd ..
+# Edit ConfigMap
+vi infrastructure/k8s/producer-configmap.yaml
 
-# Build producer image
-docker build -t iss-producer:latest ./services/iss-producer
+# Apply changes
+kubectl apply -f infrastructure/k8s/producer-configmap.yaml
 
-# Build consumer-api image
-docker build -t iss-consumer-api:latest ./services/iss-consumer-api
-
-# Build frontend image
-docker build -t iss-frontend:latest ./frontend
-
-# Tag for your registry (replace with your registry URL)
-docker tag iss-producer:latest your-registry/iss-producer:latest
-docker tag iss-consumer-api:latest your-registry/iss-consumer-api:latest
-docker tag iss-frontend:latest your-registry/iss-frontend:latest
-
-# Push to registry
-docker push your-registry/iss-producer:latest
-docker push your-registry/iss-consumer-api:latest
-docker push your-registry/iss-frontend:latest
+# Restart service
+kubectl rollout restart deployment/iss-producer
 ```
 
-**Note**: Update image names in deployment manifests to match your registry.
+## Resource Requirements
 
-### 4. Deploy Application Services
+Minikube should be started with:
 
-```bash
-# Deploy configuration
-kubectl apply -f kubernetes/configmap.yaml
+- **CPUs**: 4
+- **Memory**: 8GB
+- **Driver**: Docker
 
-# Deploy services
-kubectl apply -f kubernetes/iss-producer-deployment.yaml
-kubectl apply -f kubernetes/iss-consumer-api-deployment.yaml
-kubectl apply -f kubernetes/frontend-deployment.yaml
+These resources support:
 
-# Deploy HPA for consumer-api
-kubectl apply -f kubernetes/hpa.yaml
-
-# Deploy ingress
-kubectl apply -f kubernetes/ingress.yaml
-```
-
-### 5. Verify Deployment
-
-```bash
-# Check all pods are running
-kubectl get pods
-
-# Check services
-kubectl get svc
-
-# Check HPA status
-kubectl get hpa
-
-# Check ingress
-kubectl get ingress
-
-# View logs
-kubectl logs -f deployment/iss-producer
-kubectl logs -f deployment/iss-consumer-api
-kubectl logs -f deployment/iss-frontend
-```
-
-## Configuration
-
-### Environment Variables
-
-Edit `kubernetes/configmap.yaml` to modify configuration:
-
-- `KAFKA_BOOTSTRAP_SERVERS`: Kafka broker addresses
-- `KAFKA_TOPIC`: Topic name for position updates
-- `POLL_INTERVAL_SECONDS`: How often to poll ISS API
-- `LOG_LEVEL`: Logging verbosity (DEBUG, INFO, WARNING, ERROR)
-
-### Resource Limits
-
-Adjust resource requests/limits in deployment manifests:
-
-**Producer**:
-- Requests: 128Mi memory, 100m CPU
-- Limits: 256Mi memory, 200m CPU
-
-**Consumer/API**:
-- Requests: 256Mi memory, 200m CPU
-- Limits: 512Mi memory, 500m CPU
-- HPA: 2-5 replicas based on CPU/memory
-
-**Frontend**:
-- Requests: 64Mi memory, 50m CPU
-- Limits: 128Mi memory, 100m CPU
-
-### Ingress / Domain
-
-Update `kubernetes/ingress.yaml`:
-
-1. Replace `iss-tracker.example.com` with your domain
-2. Configure TLS if needed (uncomment TLS section)
-3. Ensure Nginx Ingress Controller is installed
-
-## Monitoring
-
-### Health Checks
-
-- Producer: `http://iss-producer:8001/health`, `/ready`
-- Consumer/API: `http://iss-consumer-api:8000/health`, `/ready`
-- Frontend: `http://iss-frontend:80/health`
-
-### Metrics
-
-Consumer/API exposes Prometheus metrics:
-
-```bash
-# Access metrics endpoint
-kubectl port-forward svc/iss-consumer-api 8000:8000
-curl http://localhost:8000/metrics
-```
-
-### Logs
-
-```bash
-# Stream logs from all pods
-kubectl logs -f -l app=iss-producer
-kubectl logs -f -l app=iss-consumer-api
-kubectl logs -f -l app=iss-frontend
-```
-
-## Scaling
-
-### Manual Scaling
-
-```bash
-# Scale consumer-api
-kubectl scale deployment iss-consumer-api --replicas=3
-
-# Scale frontend
-kubectl scale deployment iss-frontend --replicas=3
-```
-
-### Auto-Scaling (HPA)
-
-HPA automatically scales consumer-api based on:
-- CPU utilization > 70%
-- Memory utilization > 80%
-
-Monitor HPA:
-
-```bash
-# Watch HPA status
-kubectl get hpa iss-consumer-api-hpa --watch
-
-# Describe HPA for details
-kubectl describe hpa iss-consumer-api-hpa
-```
+- Kafka broker: 2GB-3GB RAM
+- Producer: 512MB-768MB RAM
+- Consumer: 512MB-768MB RAM
+- Frontend: 128MB-256MB RAM
+- Strimzi operator: 256MB-384MB RAM
 
 ## Troubleshooting
 
-### Pods Not Starting
+See [../specs/002-minikube-strimzi-migration/quickstart.md#troubleshooting](../specs/002-minikube-strimzi-migration/quickstart.md#troubleshooting) for common issues and solutions.
+
+### Quick Diagnostics
 
 ```bash
-# Describe pod to see events
-kubectl describe pod <pod-name>
+# Check all pods
+kubectl get pods --all-namespaces
 
-# Check container logs
-kubectl logs <pod-name> -c <container-name>
-
-# Check if images are accessible
-kubectl describe pod <pod-name> | grep -A5 "Events"
-```
-
-### Kafka Connection Issues
-
-```bash
 # Check Kafka cluster status
-kubectl get kafka
+kubectl get kafka -n kafka
 
-# Check Kafka broker logs
-kubectl logs -l strimzi.io/name=iss-tracker-cluster-kafka -n default
+# Check Kafka topic
+kubectl get kafkatopic -n kafka
 
-# Verify topic exists
-kubectl get kafkatopic
+# View service logs
+kubectl logs -f deployment/iss-producer
+kubectl logs -f deployment/iss-consumer-api
 ```
 
-### WebSocket Connection Failures
+## Design Documentation
 
-```bash
-# Check ingress configuration
-kubectl describe ingress iss-tracker-ingress
+For detailed architecture and design decisions:
 
-# Ensure WebSocket annotations are present
-kubectl get ingress iss-tracker-ingress -o yaml | grep websocket
-
-# Test WebSocket endpoint directly
-kubectl port-forward svc/iss-consumer-api 8000:8000
-# Then test: ws://localhost:8000/ws/iss
-```
-
-### HPA Not Scaling
-
-```bash
-# Check metrics server is installed
-kubectl get apiservice v1beta1.metrics.k8s.io
-
-# Check HPA status
-kubectl describe hpa iss-consumer-api-hpa
-
-# View current metrics
-kubectl get hpa iss-consumer-api-hpa -o yaml
-```
-
-## Upgrading
-
-### Update Application
-
-```bash
-# Build new images with updated tag
-docker build -t your-registry/iss-producer:v1.1.0 ./services/iss-producer
-
-# Update deployment to use new image
-kubectl set image deployment/iss-producer iss-producer=your-registry/iss-producer:v1.1.0
-
-# Monitor rollout
-kubectl rollout status deployment/iss-producer
-```
-
-### Rollback
-
-```bash
-# Rollback to previous version
-kubectl rollout undo deployment/iss-producer
-
-# Rollback to specific revision
-kubectl rollout undo deployment/iss-producer --to-revision=2
-
-# View rollout history
-kubectl rollout history deployment/iss-producer
-```
-
-## Cleanup
-
-```bash
-# Delete application
-kubectl delete -f kubernetes/
-
-# Delete Kafka resources
-kubectl delete -f kafka/
-
-# Delete Strimzi operator (if needed)
-kubectl delete -f 'https://strimzi.io/install/latest?namespace=kafka' -n kafka
-kubectl delete namespace kafka
-```
-
-## Production Considerations
-
-### High Availability
-
-- Kafka cluster: 3+ brokers with replication factor 3
-- Consumer/API: 3+ replicas across multiple nodes
-- Frontend: 2+ replicas across multiple nodes
-- Use pod anti-affinity to spread replicas across nodes
-
-### Security
-
-- Enable SASL/TLS for Kafka (see `kafka/kafka-user.yaml`)
-- Use TLS for ingress (configure cert-manager)
-- Network policies to restrict traffic
-- Use secrets for sensitive configuration
-- Enable pod security policies/standards
-
-### Monitoring
-
-- Install Prometheus Operator
-- Create ServiceMonitor for consumer-api metrics
-- Set up Grafana dashboards
-- Configure alerts for pod failures, high CPU, memory
-
-### Backup & Disaster Recovery
-
-- Kafka topics are transient (1-hour retention)
-- Configuration stored in git (infrastructure as code)
-- No persistent data to backup
-- Document DR runbooks
-
-## Support
-
-For issues or questions:
-- Check logs: `kubectl logs -l app=<service-name>`
-- Review events: `kubectl get events --sort-by='.lastTimestamp'`
-- Consult main README.md in project root
+- [Specification](../specs/002-minikube-strimzi-migration/spec.md)
+- [Implementation Plan](../specs/002-minikube-strimzi-migration/plan.md)
+- [Research & Decisions](../specs/002-minikube-strimzi-migration/research.md)
+- [Data Model](../specs/002-minikube-strimzi-migration/data-model.md)
+- [Contracts](../specs/002-minikube-strimzi-migration/contracts/)
